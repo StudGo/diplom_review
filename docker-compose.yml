@@ -1,0 +1,163 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:13
+    container_name: helpreg_db
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-helpreg}
+      POSTGRES_USER: ${POSTGRES_USER:-helpreg_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-helpreg_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-helpreg_user} -d ${POSTGRES_DB:-helpreg}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: helpreg_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: helpreg_web
+    restart: always
+    command: >
+      bash -c "python manage.py migrate &&
+               python manage.py collectstatic --noinput &&
+               gunicorn helpreg.wsgi:application --bind 0.0.0.0:8000 --workers 3"
+    volumes:
+      - ./helpreg:/app
+      - static_volume:/app/staticfiles
+      - media_volume:/app/media
+    expose:
+      - "8000"
+    # ports:
+    #   - "8000:8000"
+    environment:
+      - DJANGO_DEBUG=True
+      - DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY:-dev-secret-key-12345}
+      - DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,web
+      - POSTGRES_DB=${POSTGRES_DB:-helpreg}
+      - POSTGRES_USER=${POSTGRES_USER:-helpreg_user}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-helpreg_password}
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/1
+      - CELERY_RESULT_BACKEND=redis://redis:6379/2
+      - KEYCLOAK_ENABLED=False
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  celery_worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: helpreg_celery_worker
+    restart: always
+    command: celery -A helpreg worker -l INFO
+    volumes:
+      - ./helpreg:/app
+      - media_volume:/app/media
+    environment:
+      - DJANGO_DEBUG=True
+      - DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY:-dev-secret-key-12345}
+      - POSTGRES_DB=${POSTGRES_DB:-helpreg}
+      - POSTGRES_USER=${POSTGRES_USER:-helpreg_user}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-helpreg_password}
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/1
+      - CELERY_RESULT_BACKEND=redis://redis:6379/2
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      web:
+        condition: service_started
+
+  celery_beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: helpreg_celery_beat
+    restart: always
+    command: celery -A helpreg beat -l INFO
+    volumes:
+      - ./helpreg:/app
+    environment:
+      - DJANGO_DEBUG=True
+      - DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY:-dev-secret-key-12345}
+      - POSTGRES_DB=${POSTGRES_DB:-helpreg}
+      - POSTGRES_USER=${POSTGRES_USER:-helpreg_user}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-helpreg_password}
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/1
+      - CELERY_RESULT_BACKEND=redis://redis:6379/2
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      web:
+        condition: service_started
+
+  frontend:
+      build:
+        context: ./frontend
+        dockerfile: Dockerfile
+      container_name: helpreg_frontend
+      restart: always
+      expose:
+        - "3000"
+      # ports:
+      #   - "3000:3000"
+      volumes:
+        - ./frontend:/app
+        - /app/node_modules
+      command: sh -c "npm install && npm run dev"
+      depends_on:
+        - web
+
+  nginx:
+    image: nginx:latest
+    container_name: helpreg_nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - static_volume:/app/staticfiles:ro
+      - media_volume:/app/media:ro
+    depends_on:
+      - web
+      - frontend
+    restart: always
+
+
+volumes:
+  postgres_data:
+  static_volume:
+  media_volume:

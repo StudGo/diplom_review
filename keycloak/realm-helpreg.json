@@ -1,0 +1,56 @@
+{
+  "realm": "helpreg",
+  "enabled": true,
+  "displayName": "HELPREG Realm",
+  "roles": {
+    "realm": [
+      {"name": "admin"},
+      {"name": "moderator"},
+      {"name": "analyst"},
+      {"name": "user"}
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "helpreg-api",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin@helpreg.local",
+      "firstName": "Admin",
+      "lastName": "User",
+      "credentials": [{"type": "password", "value": "admin", "temporary": false}],
+      "realmRoles": ["admin"]
+    },
+    {
+      "username": "moderator",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "moderator@helpreg.local",
+      "firstName": "Moderator",
+      "lastName": "User",
+      "credentials": [{"type": "password", "value": "moderator", "temporary": false}],
+      "realmRoles": ["moderator"]
+    },
+    {
+      "username": "analyst",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "analyst@helpreg.local",
+      "firstName": "Analyst",
+      "lastName": "User",
+      "credentials": [{"type": "password", "value": "analyst", "temporary": false}],
+      "realmRoles": ["analyst"]
+    }
+  ]
+}
