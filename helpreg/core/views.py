@@ -280,6 +280,7 @@ class ParticipantViewSet(viewsets.ModelViewSet):
                     participants_to_create.append(participant)
                 Participant.objects.bulk_create(participants_to_create)
                 created = len(participants_to_create)
+                cache.clear()
         except PermissionDenied as e:
             _audit(request, "IMPORT", "Participant", "", old=None, new={"created": 0}, status_="FAILURE", error=str(e))
             return Response({"status": "error", "message": str(e)}, status=status.HTTP_403_FORBIDDEN)
