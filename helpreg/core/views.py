@@ -232,6 +232,7 @@ class ParticipantViewSet(viewsets.ModelViewSet):
         self._invalidate_cache(obj.id)
         ser = ParticipantSerializer(obj)
         _audit(request, "UPDATE", "Participant", obj.id, old=old, new=ser.data)
+        cache.clear()
         return Response(ser.data)
 
     @extend_schema(request=CsvImportSerializer)
